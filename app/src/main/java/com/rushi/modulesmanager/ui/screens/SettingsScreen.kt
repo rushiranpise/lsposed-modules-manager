@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.DarkMode
@@ -37,7 +38,10 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -70,6 +74,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rushi.modulesmanager.AppViewModel
 import com.rushi.modulesmanager.BuildConfig
 import com.rushi.modulesmanager.data.AppTheme
+import com.rushi.modulesmanager.data.IgnoredKeywords
 import com.rushi.modulesmanager.data.InstallerType
 import com.rushi.modulesmanager.data.ShizukuInstaller
 import com.rushi.modulesmanager.data.TranslationLanguages
@@ -91,6 +96,7 @@ fun SettingsScreen(
     val translateLanguage by viewModel.translateLanguage.collectAsStateWithLifecycle()
     val download by viewModel.downloads.collectAsStateWithLifecycle()
     val concurrentDownloads by viewModel.concurrentDownloads.collectAsStateWithLifecycle()
+    val ignoredKeywords by viewModel.ignoredKeywords.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var notificationsEnabled by remember {
         mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
@@ -101,6 +107,7 @@ fun SettingsScreen(
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showDownloadsDialog by remember { mutableStateOf(false) }
+    var showKeywordsDialog by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
 
@@ -201,6 +208,16 @@ fun SettingsScreen(
                 title = "Concurrent downloads",
                 subtitle = "$concurrentDownloads at a time",
                 onClick = { showDownloadsDialog = true },
+            )
+            SettingsRow(
+                icon = Icons.Outlined.VisibilityOff,
+                title = "Ignored keywords",
+                subtitle = if (ignoredKeywords.isEmpty()) {
+                    "Hide modules by title, package name or summary"
+                } else {
+                    "${ignoredKeywords.size} hiding modules from the module list"
+                },
+                onClick = { showKeywordsDialog = true },
             )
             SettingsRow(
                 icon = Icons.Outlined.Notifications,
@@ -435,6 +452,15 @@ fun SettingsScreen(
         )
     }
 
+    if (showKeywordsDialog) {
+        IgnoredKeywordsDialog(
+            keywords = ignoredKeywords,
+            onAdd = viewModel::addIgnoredKeyword,
+            onRemove = viewModel::removeIgnoredKeyword,
+            onDismiss = { showKeywordsDialog = false },
+        )
+    }
+
     if (showInstallerDialog) {
         AlertDialog(
             onDismissRequest = { showInstallerDialog = false },
@@ -521,6 +547,93 @@ fun SettingsScreen(
         )
     }
 
+}
+
+@Composable
+private fun IgnoredKeywordsDialog(
+    keywords: List<String>,
+    onAdd: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var draft by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ignored keywords") },
+        text = {
+            Column {
+                Text(
+                    text = "A module is hidden from the module list when its title, package " +
+                        "name or summary contains every word of a keyword. Installed modules " +
+                        "and updates are not affected.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.take(IgnoredKeywords.MAX_LENGTH) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp),
+                    placeholder = { Text("Word or package name") },
+                    singleLine = true,
+                    trailingIcon = {
+                        TextButton(
+                            onClick = {
+                                onAdd(draft)
+                                draft = ""
+                            },
+                            enabled = draft.isNotBlank(),
+                        ) {
+                            Text("Add")
+                        }
+                    },
+                )
+                if (keywords.isEmpty()) {
+                    Text(
+                        text = "No keywords yet",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 260.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        keywords.forEach { keyword ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = keyword,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(onClick = { onRemove(keyword) }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = "Remove $keyword",
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Text(
+                    text = "${keywords.size} of ${IgnoredKeywords.MAX_KEYWORDS}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        },
+    )
 }
 
 @Composable

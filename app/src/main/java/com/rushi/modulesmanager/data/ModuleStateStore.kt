@@ -23,6 +23,10 @@ class ModuleStateStore(context: Context) {
     private val _preRelease = MutableStateFlow(readSet(KEY_PRE_RELEASE))
     val preRelease: StateFlow<Set<String>> = _preRelease.asStateFlow()
 
+    /** Words that hide repository modules from the browse list. */
+    private val _ignoredKeywords = MutableStateFlow(readList(KEY_IGNORED_KEYWORDS))
+    val ignoredKeywords: StateFlow<List<String>> = _ignoredKeywords.asStateFlow()
+
     /** Installed package name to repository package name, for renamed or forked modules. */
     private val _links = MutableStateFlow(readMap(KEY_LINKS))
     val links: StateFlow<Map<String, String>> = _links.asStateFlow()
@@ -52,6 +56,22 @@ class ModuleStateStore(context: Context) {
         _ignored.value = updated
         writeSet(KEY_IGNORED, updated)
         return packageName in updated
+    }
+
+    /** Adds a keyword that hides matching modules from the browse list. */
+    fun addIgnoredKeyword(raw: String): IgnoredKeywords.AddResult {
+        val (updated, result) = IgnoredKeywords.add(_ignoredKeywords.value, raw)
+        if (result == IgnoredKeywords.AddResult.ADDED) {
+            _ignoredKeywords.value = updated
+            writeList(KEY_IGNORED_KEYWORDS, updated)
+        }
+        return result
+    }
+
+    fun removeIgnoredKeyword(keyword: String) {
+        val updated = _ignoredKeywords.value.filterNot { it.equals(keyword, ignoreCase = true) }
+        _ignoredKeywords.value = updated
+        writeList(KEY_IGNORED_KEYWORDS, updated)
     }
 
     fun togglePreRelease(packageName: String): Boolean {
@@ -117,6 +137,17 @@ class ModuleStateStore(context: Context) {
             ?.toSet()
             .orEmpty()
 
+    private fun readList(key: String): List<String> =
+        prefs.getString(key, null)
+            ?.lineSequence()
+            ?.filter { it.isNotBlank() }
+            ?.toList()
+            .orEmpty()
+
+    private fun writeList(key: String, values: List<String>) {
+        prefs.edit().putString(key, values.joinToString("\n")).apply()
+    }
+
     private fun writeSet(key: String, values: Set<String>) {
         prefs.edit().putString(key, values.joinToString("\n")).apply()
     }
@@ -125,6 +156,7 @@ class ModuleStateStore(context: Context) {
         const val KEY_SKIPPED = "skipped_versions"
         const val KEY_IGNORED = "ignored_updates"
         const val KEY_PRE_RELEASE = "pre_release_modules"
+        const val KEY_IGNORED_KEYWORDS = "ignored_keywords"
         const val KEY_LINKS = "module_links"
         const val KEY_VARIANTS = "module_variants"
         const val KEY_SOURCES = "module_sources"

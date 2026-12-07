@@ -23,6 +23,7 @@ import com.rushi.modulesmanager.data.AppTheme
 import com.rushi.modulesmanager.data.DefaultSources
 import com.rushi.modulesmanager.data.DownloadCenter
 import com.rushi.modulesmanager.data.DownloadService
+import com.rushi.modulesmanager.data.IgnoredKeywords
 import com.rushi.modulesmanager.data.InstalledModule
 import com.rushi.modulesmanager.data.InstalledModulesResult
 import com.rushi.modulesmanager.data.InstalledPackageVersion
@@ -1055,6 +1056,26 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         message(if (added) "Added to favourites" else "Removed from favourites")
     }
 
+
+    /** Words that hide matching modules from the browse list, kept by the module store. */
+    val ignoredKeywords: StateFlow<List<String>> = container.moduleState.ignoredKeywords
+
+    fun addIgnoredKeyword(raw: String) {
+        when (container.moduleState.addIgnoredKeyword(raw)) {
+            IgnoredKeywords.AddResult.ADDED ->
+                message("\"${IgnoredKeywords.clean(raw)}\" hidden from the module list")
+            IgnoredKeywords.AddResult.DUPLICATE -> message("That keyword is already ignored")
+            IgnoredKeywords.AddResult.LIMIT ->
+                message("Up to ${IgnoredKeywords.MAX_KEYWORDS} keywords")
+            IgnoredKeywords.AddResult.INVALID ->
+                message("Enter a keyword up to ${IgnoredKeywords.MAX_LENGTH} characters")
+        }
+    }
+
+    fun removeIgnoredKeyword(keyword: String) {
+        container.moduleState.removeIgnoredKeyword(keyword)
+        message("\"$keyword\" shown again")
+    }
 
     fun toggleIgnoreUpdates(module: RepoModule) {
         val ignored = container.moduleState.toggleIgnored(module.packageName)

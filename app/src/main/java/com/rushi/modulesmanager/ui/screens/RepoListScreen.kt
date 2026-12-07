@@ -137,6 +137,7 @@ fun RepoListScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val favourites by viewModel.favourites.collectAsStateWithLifecycle()
     val sourceAlternatives by viewModel.sourceAlternatives.collectAsStateWithLifecycle()
+    val ignoredKeywords by viewModel.ignoredKeywords.collectAsStateWithLifecycle()
     val download by viewModel.downloads.collectAsStateWithLifecycle()
 
     var query by rememberSaveable { mutableStateOf("") }
@@ -145,13 +146,31 @@ fun RepoListScreen(
 
     val installedByPackage = installedVersions
     val updatesByPackage = remember(updates) { updates.associateBy { it.installed.packageName } }
-    // Chip counts follow the search, so they describe the results the user is looking at.
-    val searched = remember(modules, query) {
-        val terms = ModuleSearch.terms(query)
-        if (terms.isEmpty()) {
+    // Browse list only: a keyword hides the row here without touching installs or updates.
+    val keywordTerms = remember(ignoredKeywords) { ignoredKeywords.map(ModuleSearch::terms) }
+    val browsable = remember(modules, keywordTerms) {
+        if (keywordTerms.isEmpty()) {
             modules
         } else {
-            modules.filter { module ->
+            modules.filterNot { module ->
+                keywordTerms.any { terms ->
+                    ModuleSearch.matches(
+                        terms,
+                        module.displayName,
+                        module.packageName,
+                        module.summary,
+                    )
+                }
+            }
+        }
+    }
+    // Chip counts follow the search, so they describe the results the user is looking at.
+    val searched = remember(browsable, query) {
+        val terms = ModuleSearch.terms(query)
+        if (terms.isEmpty()) {
+            browsable
+        } else {
+            browsable.filter { module ->
                 ModuleSearch.matches(terms, module.displayName, module.packageName, module.summary)
             }
         }
@@ -321,6 +340,12 @@ fun RepoListScreen(
                                     body = error ?: "No modules were found in the repository.",
                                     actionLabel = "Retry",
                                     onAction = viewModel::refresh,
+                                )
+                            } else if (browsable.isEmpty()) {
+                                EmptyState(
+                                    icon = Icons.Outlined.Extension,
+                                    title = "Nothing here",
+                                    body = "Every module is hidden by your ignored keywords. Remove one in Settings to see them again.",
                                 )
                             } else {
                                 EmptyState(
