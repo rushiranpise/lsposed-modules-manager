@@ -9,6 +9,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
@@ -262,7 +266,7 @@ class RepoRepository(
         runCatching { updatedFile(source).readText().toLongOrNull() }.getOrNull()
 
     private fun writeUpdatedAt(source: RepoSource, timestamp: Long) {
-        runCatching { updatedFile(source).writeText(timestamp.toString()) }
+        runCatching { writeCacheAtomically(updatedFile(source), timestamp.toString()) }
     }
 
     private fun readCache(source: RepoSource): CachedRepo? {
@@ -287,7 +291,7 @@ class RepoRepository(
     }
 
     private fun writeCache(source: RepoSource, rawJson: String) {
-        runCatching { cacheFile(source).writeText(rawJson) }
+        runCatching { writeCacheAtomically(cacheFile(source), rawJson) }
     }
 
     private data class CachedRepo(
@@ -295,4 +299,37 @@ class RepoRepository(
         val savedAt: Long,
         val rawModules: List<RepoModule>,
     )
+}
+
+/**
+ * Writes [text] to [file] through a temporary file in the same directory, so a process death
+ * or a full disk leaves the previous cache intact rather than a truncated JSON document. The
+ * staged copy is synced before the rename, and a filesystem that refuses an atomic move still
+ * replaces the target instead of losing the new content.
+ */
+internal fun writeCacheAtomically(
+    file: File,
+    text: String,
+    replace: (Path, Path) -> Unit = ::moveIntoPlace,
+) {
+    val target = file.absoluteFile.toPath()
+    Files.createDirectories(target.parent)
+    val temporary = Files.createTempFile(target.parent, "${file.name}.", ".tmp")
+    try {
+        FileOutputStream(temporary.toFile()).use { output ->
+            output.write(text.toByteArray(Charsets.UTF_8))
+            output.fd.sync()
+        }
+        replace(temporary, target)
+    } finally {
+        runCatching { Files.deleteIfExists(temporary) }
+    }
+}
+
+private fun moveIntoPlace(from: Path, to: Path) {
+    runCatching {
+        Files.move(from, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    }.recoverCatching {
+        Files.move(from, to, StandardCopyOption.REPLACE_EXISTING)
+    }.getOrThrow()
 }
