@@ -67,6 +67,34 @@ class VersionTest {
     }
 
     @Test
+    fun `plain build tags compare with the installed version code`() {
+        val installed = InstalledPackageVersion(
+            versionName = "1.238",
+            versionCode = 238,
+            lastUpdateTime = java.time.Instant.parse("2026-12-07T16:02:12Z").toEpochMilli(),
+        )
+        val older = ModuleVersion.parse("v212")!!
+        val newer = ModuleVersion.parse("v239")!!
+
+        assertFalse(older.isUpdateOver(installed, "2026-12-08T00:00:00Z"))
+        assertFalse(older.isNewerThan(238, "1.238"))
+        assertTrue(newer.isUpdateOver(installed, "2026-12-08T00:00:00Z"))
+        assertTrue(newer.isNewerThan(238, "1.238"))
+    }
+
+    @Test
+    fun `plain version tags do not outrank a newer dotted version`() {
+        val installed = InstalledPackageVersion(
+            versionName = "1.238",
+            versionCode = 238,
+            lastUpdateTime = java.time.Instant.parse("2026-12-07T16:02:12Z").toEpochMilli(),
+        )
+
+        assertFalse(ModuleVersion.parse("v1.236")!!.isUpdateOver(installed, "2026-12-08T00:00:00Z"))
+        assertFalse(ModuleVersion.parse("v1.236")!!.isNewerThan(238, "1.238"))
+    }
+
+    @Test
     fun `compares version codes and plain version names`() {
         assertTrue(ModuleVersion.parse("521-3.8.4")!!.isNewerThan(520, "3.8.3"))
         assertFalse(ModuleVersion.parse("520-3.8.3")!!.isNewerThan(520, "3.8.3"))

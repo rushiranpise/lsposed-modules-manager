@@ -298,12 +298,19 @@ data class ModuleVersion(val code: Long, val name: String) {
     private fun plainBuildNumber(): Long? =
         name.trim().removePrefix("v").removePrefix("V").toLongOrNull()
 
+    /** Compares a build-only tag such as v212 with the installed package build. */
+    private fun plainBuildComparison(installedCode: Long): Int? {
+        if (installedCode <= 0L) return null
+        return plainBuildNumber()?.compareTo(installedCode)
+    }
+
     fun isNewerThan(installedCode: Long, installedName: String?): Boolean {
         if (code > 0L) {
             if (installedCode <= 0L) return true
             return code > installedCode
         }
-        if (plainBuildNumber()?.let { it == installedCode } == true) return false
+        val plainBuild = plainBuildComparison(installedCode)
+        if (plainBuild != null) return plainBuild > 0
         return compareVersionNames(name, installedName) > 0
     }
 
@@ -338,9 +345,12 @@ data class ModuleVersion(val code: Long, val name: String) {
             return installed.lastUpdateTime > 0L && published > installed.lastUpdateTime
         }
         // Some repositories tag the release by build number only, such as v202, while the
-        // installed package reports versionName 1.202 and versionCode 202. Treat the matching
-        // code as the same build instead of comparing 202 against the leading 1 in the name.
-        if (plainBuildNumber()?.let { it == installed.versionCode } == true) {
+        // installed package reports versionName 1.202 and versionCode 202. Compare the tag
+        // with the installed build code instead of comparing 202 against the leading 1 in
+        // the name, which would make an older v212 look newer than 1.238.
+        val plainBuild = plainBuildComparison(installed.versionCode)
+        if (plainBuild != null) {
+            if (plainBuild != 0) return plainBuild > 0
             val published = parseInstant(publishedAt)?.toEpochMilli() ?: return false
             return installed.lastUpdateTime > 0L && published > installed.lastUpdateTime
         }
