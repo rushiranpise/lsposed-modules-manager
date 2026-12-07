@@ -77,6 +77,7 @@ import com.rushi.modulesmanager.BatchItemState
 import com.rushi.modulesmanager.BatchPhase
 import com.rushi.modulesmanager.ModuleUpdate
 import com.rushi.modulesmanager.data.InstalledModule
+import com.rushi.modulesmanager.data.ModuleSearch
 import com.rushi.modulesmanager.data.RepoModule
 import com.rushi.modulesmanager.ui.components.CountedFilterChip
 import com.rushi.modulesmanager.ui.components.EmptyState
@@ -133,14 +134,22 @@ fun InstalledScreen(
     }
 
     // Chip counts follow the search, so they describe the results the user is looking at.
-    val searched = remember(installed, query) {
-        val needle = query.trim().lowercase()
-        if (needle.isEmpty()) {
+    // The repository side of a row is searchable too, so a query can find a module by the
+    // title or summary the catalogue shows even when the installed label is the package name.
+    val searched = remember(installed, query, modulesByPackage, manualModules, moduleLinks) {
+        val terms = ModuleSearch.terms(query)
+        if (terms.isEmpty()) {
             installed
         } else {
             installed.filter { module ->
-                module.label.lowercase().contains(needle) ||
-                    module.packageName.lowercase().contains(needle)
+                val repo = repoModuleFor(module)
+                ModuleSearch.matches(
+                    terms,
+                    module.label,
+                    module.packageName,
+                    repo?.displayName,
+                    repo?.summary,
+                )
             }
         }
     }

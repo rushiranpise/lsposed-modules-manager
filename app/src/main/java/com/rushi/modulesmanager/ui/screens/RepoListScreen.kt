@@ -81,6 +81,7 @@ import com.rushi.modulesmanager.AppViewModel
 import com.rushi.modulesmanager.ModuleUpdate
 import com.rushi.modulesmanager.TranslationState
 import com.rushi.modulesmanager.data.InstalledPackageVersion
+import com.rushi.modulesmanager.data.ModuleSearch
 import com.rushi.modulesmanager.data.ModuleVersion
 import com.rushi.modulesmanager.data.RepoModule
 import com.rushi.modulesmanager.data.SortMode
@@ -146,14 +147,12 @@ fun RepoListScreen(
     val updatesByPackage = remember(updates) { updates.associateBy { it.installed.packageName } }
     // Chip counts follow the search, so they describe the results the user is looking at.
     val searched = remember(modules, query) {
-        val needle = query.trim().lowercase()
-        if (needle.isEmpty()) {
+        val terms = ModuleSearch.terms(query)
+        if (terms.isEmpty()) {
             modules
         } else {
             modules.filter { module ->
-                module.displayName.lowercase().contains(needle) ||
-                    module.packageName.lowercase().contains(needle) ||
-                    module.summary?.lowercase()?.contains(needle) == true
+                ModuleSearch.matches(terms, module.displayName, module.packageName, module.summary)
             }
         }
     }
