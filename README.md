@@ -7,23 +7,24 @@ An Android app for finding, installing and updating Xposed/Lsposed modules.
 - Versions up to 2.0.0 used `com.rushi.modulesmanager` and update separately.
 - ⬇️ [Latest release](https://github.com/rushiranpise/lsposed-modules-manager/releases)
 
-## What's new in 2.3
+## What's new in 2.3.2
 
-- Save release APKs without installing them on Android 10+, with progress in the app and notification and a Cancel action in both places.
-- Module cards and detail pages show each module's target libxposed API level, or Legacy for older modules.
-- Tablet rail switching from a detail page now returns to the selected tab root instead of restoring the old detail page.
-- Notification permission is requested when the first transfer starts, not on launch, and can be enabled later from Settings.
-- Batch update and manual save transfers now run in the foreground service, so they keep going when the app is backgrounded.
-- Duplicate update starts are blocked, delegated installs no longer hold up a batch, and the manager's own update is installed last.
+- Search matches every word of the query, so `抖音 微信` finds a module that contains both words.
+- Settings can hide modules from the list by ignored keywords, and can remove saved APKs after 1, 2 or 4 weeks.
+- Sharing a GitHub link to Modules Manager opens the module it belongs to, and Settings reports when a newer release of the manager is out.
+- Build-only release tags such as `v212` are compared with the installed version code, so an older build is no longer offered as an update.
+- A delegated install is confirmed only by a package the system actually replaced, at the version that was requested.
+- The index cache is written atomically, so a process death mid-write cannot leave a truncated list.
+- Download notifications update at most once a second while a transfer is running.
 
 ## Features
 
 - Browse over 2,000 module repositories from the daily [xposed-modules index](https://github.com/rushiranpise/xposed-modules).
-- Search, sort by name, last update, stars, recently added or number of sources, and filter by updates, installed or not installed.
+- Search by every word in the query, sort by name, last update, stars, recently added or number of sources, and filter by updates, installed or not installed. Settings can hide modules by ignored keywords.
 - See the installed version next to an available update. Each update row shows its own download percentage and can be cancelled without stopping the rest of the batch.
-- Pause and resume a module download, or let it retry after a dropped connection and continue from the bytes already on disk. Settings can limit the app to 1 to 5 concurrent downloads.
+- Pause and resume a module download, or let it retry after a dropped connection and continue from the bytes already on disk. Settings can limit the app to 1 to 5 concurrent downloads, and can remove saved APKs after 1, 2 or 4 weeks.
 - Save a release APK without installing it on Android 10+, with progress in the app and notification and a Cancel action in both places. Saved files go to Download/ModulesManager.
-- Open a module to read its README, its full GitHub release history and target apps.
+- Open a module to read its README, its full GitHub release history and target apps. A GitHub link shared from another app opens the module it belongs to.
 - Every module page links to the rest of that developer's modules, and the card menu offers the same action.
 - Card menus can copy the package name, open the repository's releases list or show the developer page.
 - The module page shows the package, author, star and fork counts, release date and version pills, with an Uninstall action for installed modules.
@@ -42,7 +43,7 @@ An Android app for finding, installing and updating Xposed/Lsposed modules.
 - Star modules to keep them in the Library, together with recently viewed modules and skipped or ignored updates.
 - Floating refresh, sort and scroll-to-top actions, a navigation rail on tablets, the phone navigation in landscape on phones, and package events that keep the installed list current.
 - Light, dark and system themes, Material You colors, AMOLED black and GitHub-style identicons.
-- Diagnostics in Settings shows the build commit, device, module counts and cache sizes, with copy, share and clear actions.
+- Diagnostics in Settings shows the build commit, device, module counts and cache sizes, with copy, share and clear actions. The same screen reports when a newer release of Modules Manager is available.
 
 The app also declares itself as a self-scoped Xposed module. It hooks nothing; the declaration lets LSPosed Manager install and update the app. Its scope list is intentionally the app itself, so LSPosed Manager shows no other targets.
 

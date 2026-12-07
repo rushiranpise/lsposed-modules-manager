@@ -32,8 +32,8 @@ android {
         applicationId = "io.github.rushiranpise.modulesmanager"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "2.3.1"
+        versionCode = 17
+        versionName = "2.3.2"
         buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
     }
 
