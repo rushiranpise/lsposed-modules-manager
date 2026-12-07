@@ -12,10 +12,19 @@ data class PendingInstall(
     val versionName: String?,
     val startedAt: Long,
 ) {
-    /** True when the installed copy is the one this pending install was waiting for. */
+    /**
+     * True when the installed copy is the one this pending install was waiting for.
+     *
+     * A package PackageManager has not touched since the hand-off is still the copy that was
+     * already on the device, so it cannot confirm the install even when its version already
+     * looks new enough. That happens when the system installer is cancelled or the user
+     * installs a different build of the same package by hand. When the update time is missing
+     * altogether the version is the only evidence left and is compared on its own.
+     */
     fun landed(installed: InstalledPackageVersion?): Boolean {
         if (installed == null) return false
-        if (installed.lastUpdateTime >= startedAt) return true
+        val updatedAt = installed.lastUpdateTime
+        if (updatedAt in 1L until startedAt) return false
         return when {
             versionCode > 0L && installed.versionCode > 0L ->
                 installed.versionCode >= versionCode
@@ -23,7 +32,7 @@ data class PendingInstall(
                 val expected = ModuleVersion(versionCode, versionName)
                 !expected.isNewerThan(installed.versionCode, installed.versionName)
             }
-            else -> false
+            else -> updatedAt > 0L
         }
     }
 }

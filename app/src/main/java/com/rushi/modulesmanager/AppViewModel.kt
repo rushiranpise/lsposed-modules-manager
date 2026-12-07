@@ -1279,7 +1279,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                     file.delete()
                 }
                 InstallResult.Delegated -> {
-                    markPending(module, asset)
+                    markPending(module, asset, file = file)
                     message("Opening the system installer")
                 }
                 is InstallResult.Failure -> {
@@ -1340,20 +1340,30 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    /** Remembers the version the external installer is expected to land. */
-    private fun markPending(
+    /**
+     * Remembers the version the external installer is expected to land.
+     *
+     * A release tag can name a build the archive does not contain, and the device reports the
+     * APK's own numbers, so the downloaded archive wins when it can be read. The tag stays as
+     * the fallback for an APK whose manifest cannot be parsed.
+     */
+    private suspend fun markPending(
         module: RepoModule,
         asset: RepoAsset,
         version: ModuleVersion? = null,
+        file: File? = null,
     ): PendingInstall {
-        val expected = version ?: module.allReleases()
+        val tagged = version ?: module.allReleases()
             .firstOrNull { release -> release.assets.any { it.downloadUrl == asset.downloadUrl } }
             ?.let { ModuleVersion.parse(it.tagName ?: it.name) }
+        val apk = file?.let {
+            withContext(Dispatchers.IO) { ApkInspector.inspect(container.appContext, it) }
+        }
         val pending = PendingInstall(
             packageName = module.packageName,
             label = module.displayName,
-            versionCode = expected?.code ?: 0L,
-            versionName = expected?.name,
+            versionCode = apk?.versionCode?.takeIf { it > 0L } ?: tagged?.code ?: 0L,
+            versionName = apk?.versionName ?: tagged?.name,
             startedAt = System.currentTimeMillis(),
         )
         container.pendingInstalls.put(pending)
@@ -1722,7 +1732,12 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
                                 InstallResult.Delegated -> {
                                     // Persist the hand-off only now, while the gate is held.
                                     // A package waiting for the gate must not look pending.
-                                    markPending(update.module, prepared.asset, update.version)
+                                    markPending(
+                                        update.module,
+                                        prepared.asset,
+                                        update.version,
+                                        prepared.file,
+                                    )
                                     delegatedCount += 1
                                     // The APK stays on disk until the external installer
                                     // has read it; the pending install reconciles later.

@@ -24,6 +24,15 @@ class PendingInstallsTest {
     }
 
     @Test
+    fun `a copy the device never replaced does not land even when the version fits`() {
+        val pending = pending(versionCode = 42, versionName = "4.2")
+
+        assertFalse(pending.landed(installed("4.3", 43, lastUpdateTime = 500)))
+        assertFalse(pending.landed(installed("4.2", 42, lastUpdateTime = 999)))
+        assertTrue(pending.landed(installed("4.2", 42, lastUpdateTime = 1_000)))
+    }
+
+    @Test
     fun `update time confirms an install when no version is known`() {
         val pending = PendingInstall(
             packageName = "com.example",
