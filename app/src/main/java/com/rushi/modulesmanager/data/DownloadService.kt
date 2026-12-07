@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 class DownloadService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val throttle = NotificationThrottle()
     private lateinit var container: AppContainer
     private var saveJob: Job? = null
 
@@ -51,7 +52,7 @@ class DownloadService : Service() {
             }.collect { (download, batch, save) ->
                 if (download == null && batch == null && save == null) {
                     stopSelf()
-                } else {
+                } else if (throttle.shouldPublish(signatureOf(download, batch, save))) {
                     val manager = getSystemService(NotificationManager::class.java)
                     manager?.notify(NOTIFICATION_ID, buildNotification(download, batch, save))
                 }
@@ -131,6 +132,32 @@ class DownloadService : Service() {
             container.apkSaveCenter.cancel()
         }
     }
+
+    /**
+     * Everything the notification text and progress bar show apart from the bytes themselves,
+     * so a pure progress tick can be dropped while a new transfer or phase is published at once.
+     */
+    private fun signatureOf(
+        download: DownloadCenter.State?,
+        batch: BatchUpdateState?,
+        save: ApkSaveCenter.State?,
+    ): List<Any?> = listOf(
+        when {
+            save != null -> "save"
+            download != null -> "download"
+            else -> "batch"
+        },
+        save?.label,
+        save?.phase,
+        save?.total,
+        download?.label,
+        download?.fileName,
+        download?.paused,
+        download?.total,
+        batch?.current,
+        batch?.finished,
+        batch?.total,
+    )
 
     private fun createChannel() {
         val manager = getSystemService(NotificationManager::class.java) ?: return
