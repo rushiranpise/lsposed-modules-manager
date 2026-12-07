@@ -144,6 +144,7 @@ fun AppRoot(viewModel: AppViewModel) {
     )
     val installed by viewModel.allInstalled.collectAsStateWithLifecycle()
     val variantChoice by viewModel.variantChoice.collectAsStateWithLifecycle()
+    val openModuleRequest by viewModel.openModuleRequest.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val currentIsTab = Destination.entries.any { it.route == currentRoute }
@@ -156,6 +157,13 @@ fun AppRoot(viewModel: AppViewModel) {
         viewModel.messages.collect { message ->
             snackbarHostState.showSnackbar(message)
         }
+    }
+
+    // A link shared into the app opens the page of the module it belongs to.
+    LaunchedEffect(openModuleRequest) {
+        val packageName = openModuleRequest ?: return@LaunchedEffect
+        viewModel.consumeOpenModuleRequest()
+        navController.navigate("module/$packageName")
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current

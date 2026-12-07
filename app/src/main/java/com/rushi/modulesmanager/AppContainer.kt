@@ -5,6 +5,7 @@ import android.content.Context
 import com.rushi.modulesmanager.data.AndroidNetworkMonitor
 import com.rushi.modulesmanager.data.ApkExportStore
 import com.rushi.modulesmanager.data.ApkSaveCenter
+import com.rushi.modulesmanager.data.AppUpdates
 import com.rushi.modulesmanager.data.DownloadCenter
 import com.rushi.modulesmanager.data.DownloadRetry
 import com.rushi.modulesmanager.data.DownloadSlots
@@ -35,6 +36,7 @@ class AppContainer(context: Context) {
         DownloadRetry(network = AndroidNetworkMonitor(appContext)),
     )
     val liveApi = LiveReleaseApi(RepoApi.createClient())
+    val appUpdates = AppUpdates(RepoApi.createClient())
     val readmeApi = ReadmeApi(RepoApi.createClient())
     val repo = RepoRepository(appContext, api, moduleState)
     val scanner = InstalledModuleScanner(appContext)

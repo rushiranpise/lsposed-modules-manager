@@ -84,6 +84,12 @@ class Settings(context: Context) {
         _downloadRetention.value = normalized
     }
 
+    fun lastAppUpdateCheck(): Long = prefs.getLong(KEY_APP_UPDATE_CHECK, 0L)
+
+    fun setLastAppUpdateCheck(time: Long) {
+        prefs.edit().putLong(KEY_APP_UPDATE_CHECK, time).apply()
+    }
+
     fun lastRetentionSweep(): Long = prefs.getLong(KEY_RETENTION_SWEEP, 0L)
 
     fun setLastRetentionSweep(time: Long) {
@@ -148,6 +154,7 @@ class Settings(context: Context) {
         const val KEY_CONCURRENT_DOWNLOADS = "concurrent_downloads"
         const val KEY_DOWNLOAD_RETENTION = "download_retention_weeks"
         const val KEY_RETENTION_SWEEP = "last_retention_sweep"
+        const val KEY_APP_UPDATE_CHECK = "last_app_update_check"
         const val KEY_TRANSLATE_LANGUAGE = "translate_language"
         const val KEY_LAST_LIVE_CHECK = "last_live_check"
         const val KEY_INSTALLED_APPS_ASKED = "installed_apps_asked"

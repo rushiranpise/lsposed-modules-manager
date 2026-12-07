@@ -34,6 +34,7 @@ import com.rushi.modulesmanager.data.LiveUpdateRateLimitException
 import com.rushi.modulesmanager.data.ModuleVersion
 import com.rushi.modulesmanager.data.PendingInstall
 import com.rushi.modulesmanager.data.ReadmeTranslator
+import com.rushi.modulesmanager.data.RepoLinks
 import com.rushi.modulesmanager.data.RepoAsset
 import com.rushi.modulesmanager.data.RepoModule
 import com.rushi.modulesmanager.data.RepoRelease
@@ -434,6 +435,65 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
         if (System.currentTimeMillis() - lastScanAt >= maxAgeMs) rescan()
     }
 
+    /** A newer published release of the manager itself, when one is known. */
+    data class AppUpdate(val version: String, val url: String)
+
+    private val _appUpdate = MutableStateFlow<AppUpdate?>(null)
+    val appUpdate: StateFlow<AppUpdate?> = _appUpdate.asStateFlow()
+
+    /** Package a shared link asked for, consumed by the navigation host. */
+    private val _openModuleRequest = MutableStateFlow<String?>(null)
+    val openModuleRequest: StateFlow<String?> = _openModuleRequest.asStateFlow()
+
+    fun consumeOpenModuleRequest() {
+        _openModuleRequest.value = null
+    }
+
+    /**
+     * Checks the manager's own GitHub release page. Runs at most once a day on its own, and
+     * whenever the settings row asks for it, because the unauthenticated API is rate limited.
+     */
+    fun checkAppUpdate(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - settings.lastAppUpdateCheck() < APP_UPDATE_INTERVAL_MS) return
+        settings.setLastAppUpdateCheck(now)
+        viewModelScope.launch {
+            val release = container.appUpdates.latest()
+            if (release == null) {
+                if (force) message("Could not check for updates")
+                return@launch
+            }
+            if (container.appUpdates.isNewer(release.version)) {
+                _appUpdate.value = AppUpdate(release.version, release.url)
+            } else {
+                _appUpdate.value = null
+                if (force) message("Modules Manager is up to date")
+            }
+        }
+    }
+
+    /**
+     * Opens a link shared into the app on the module it belongs to. Only GitHub repository
+     * links are understood: the index records which repository hosts each module, and the
+     * rest of the URL (release, issue, commit) does not change which module it is.
+     */
+    fun openSharedLink(raw: String) {
+        val link = raw.lineSequence().map { it.trim() }.firstOrNull { it.contains("://") }
+            ?: raw.trim()
+        val repository = RepoLinks.repositoryOf(link)
+        if (repository == null) {
+            message("Share a GitHub link to a module to open it here")
+            return
+        }
+        val module = (modules.value + manualModules.value.values)
+            .firstOrNull { RepoLinks.repositoryOf(it) == repository }
+        if (module == null) {
+            message("No module in this repository matches that link")
+            return
+        }
+        _openModuleRequest.value = module.packageName
+    }
+
     /**
      * A delegated installer sends no broadcast when its screen is dismissed.
      * Releasing the slot here lets the next queued install proceed; the scan
@@ -441,6 +501,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
      */
     fun onResumed() {
         viewModelScope.launch { sweepSavedApks() }
+        checkAppUpdate()
         if (reconcileAfterInstallerReturn()) return
         rescanIfStale()
     }
@@ -2227,6 +2288,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     companion object {
         private const val LIVE_UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000L
         private const val RETENTION_SWEEP_INTERVAL_MS = 6 * 60 * 60 * 1000L
+        private const val APP_UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000L
         private const val INSTALL_TIMEOUT_MS = 5 * 60 * 1000L
         private const val PENDING_INSTALL_TIMEOUT_MS = 30 * 60 * 1000L
         private const val INSTALLER_RETURN_RETRIES = 4

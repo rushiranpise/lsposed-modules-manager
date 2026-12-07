@@ -1,5 +1,6 @@
 package com.rushi.modulesmanager
 
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -7,7 +8,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rushi.modulesmanager.data.AppTheme
@@ -20,9 +24,13 @@ class MainActivity : ComponentActivity() {
     private val installedAppsPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    /** Link shared into the app, handed to the view model and then cleared. */
+    private var sharedLink by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        sharedLink = takeSharedLink(intent)
         val container = (application as ModulesManagerApplication).container
         requestInstalledAppsPermission(container.settings)
         setContent {
@@ -41,9 +49,38 @@ class MainActivity : ComponentActivity() {
                 amoled = amoled,
             ) {
                 val viewModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
+                LaunchedEffect(sharedLink) {
+                    sharedLink?.let { link ->
+                        viewModel.openSharedLink(link)
+                        sharedLink = null
+                    }
+                }
                 AppRoot(viewModel)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        sharedLink = takeSharedLink(intent)
+    }
+
+    /**
+     * Reads a shared link once and removes it, so a configuration change does not reopen the
+     * module the user already landed on.
+     */
+    private fun takeSharedLink(intent: Intent?): String? {
+        val link = when (intent?.action) {
+            Intent.ACTION_SEND -> {
+                val value = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+                intent.removeExtra(Intent.EXTRA_TEXT)
+                value
+            }
+            Intent.ACTION_VIEW -> intent.dataString.also { intent.data = null }
+            else -> null
+        }
+        return link?.takeIf { it.isNotEmpty() }
     }
 
     /**

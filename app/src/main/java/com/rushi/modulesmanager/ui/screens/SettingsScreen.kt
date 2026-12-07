@@ -100,6 +100,7 @@ fun SettingsScreen(
     val concurrentDownloads by viewModel.concurrentDownloads.collectAsStateWithLifecycle()
     val ignoredKeywords by viewModel.ignoredKeywords.collectAsStateWithLifecycle()
     val downloadRetention by viewModel.downloadRetention.collectAsStateWithLifecycle()
+    val appUpdate by viewModel.appUpdate.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var notificationsEnabled by remember {
         mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
@@ -112,6 +113,7 @@ fun SettingsScreen(
     var showDownloadsDialog by remember { mutableStateOf(false) }
     var showKeywordsDialog by remember { mutableStateOf(false) }
     var showRetentionDialog by remember { mutableStateOf(false) }
+    var showAppUpdateDialog by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
 
@@ -251,7 +253,9 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Outlined.Info,
                 title = "Modules Manager",
-                subtitle = "Version ${BuildConfig.VERSION_NAME}",
+                subtitle = appUpdate?.let { "Version ${it.version} is available" }
+                    ?: "Version ${BuildConfig.VERSION_NAME}",
+                onClick = { showAppUpdateDialog = true },
             )
             SettingsRow(
                 icon = Icons.Outlined.BugReport,
@@ -458,6 +462,48 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showDownloadsDialog = false }) { Text("Close") }
+            },
+        )
+    }
+
+    if (showAppUpdateDialog) {
+        val update = appUpdate
+        AlertDialog(
+            onDismissRequest = { showAppUpdateDialog = false },
+            title = { Text("Modules Manager") },
+            text = {
+                Column {
+                    Text(
+                        text = "Installed version ${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = update?.let { "Version ${it.version} is available" }
+                            ?: "No newer release found",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            },
+            confirmButton = {
+                if (update != null) {
+                    TextButton(
+                        onClick = {
+                            viewModel.openLink(update.url)
+                            showAppUpdateDialog = false
+                        },
+                    ) {
+                        Text("Open release")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { viewModel.checkAppUpdate(force = true) },
+                ) {
+                    Text("Check now")
+                }
             },
         )
     }
