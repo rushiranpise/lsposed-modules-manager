@@ -22,6 +22,7 @@ import com.rushi.modulesmanager.data.AppStorage
 import com.rushi.modulesmanager.data.AppTheme
 import com.rushi.modulesmanager.data.DefaultSources
 import com.rushi.modulesmanager.data.DownloadCenter
+import com.rushi.modulesmanager.data.DownloadRetention
 import com.rushi.modulesmanager.data.DownloadService
 import com.rushi.modulesmanager.data.IgnoredKeywords
 import com.rushi.modulesmanager.data.InstalledModule
@@ -439,6 +440,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
      * then records what actually landed.
      */
     fun onResumed() {
+        viewModelScope.launch { sweepSavedApks() }
         if (reconcileAfterInstallerReturn()) return
         rescanIfStale()
     }
@@ -601,6 +603,43 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     suspend fun exportedApkBytes(): Long = container.apkExportStore.exportedBytes()
+
+    /** Span after which saved APKs are removed, or [DownloadRetention.FOREVER]. */
+    val downloadRetention: StateFlow<Int> = settings.downloadRetention
+
+    fun setDownloadRetention(weeks: Int) {
+        val normalized = DownloadRetention.normalize(weeks)
+        settings.setDownloadRetention(normalized)
+        if (normalized == DownloadRetention.FOREVER) {
+            message("Saved APKs are kept")
+            return
+        }
+        message("Saved APKs are removed after ${DownloadRetention.label(normalized).lowercase()}")
+        viewModelScope.launch { sweepSavedApks(force = true) }
+    }
+
+    /**
+     * Removes exported APKs past the retention span. Runs on resume rather than in a scheduled
+     * worker: the span is measured in weeks, so a check when the app comes back is often
+     * enough, and the interval keeps a quick app switch from querying Downloads each time.
+     */
+    private suspend fun sweepSavedApks(force: Boolean = false) {
+        val weeks = settings.downloadRetention.value
+        if (weeks == DownloadRetention.FOREVER) return
+        val now = System.currentTimeMillis()
+        if (!force && now - settings.lastRetentionSweep() < RETENTION_SWEEP_INTERVAL_MS) return
+        settings.setLastRetentionSweep(now)
+        val removed = container.apkExportStore.deleteExpired(weeks, now)
+        if (removed > 0) {
+            message(
+                if (removed == 1) {
+                    "Removed an old saved APK"
+                } else {
+                    "Removed $removed old saved APKs"
+                },
+            )
+        }
+    }
 
     fun clearExportedApks() {
         viewModelScope.launch {
@@ -2187,6 +2226,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     companion object {
         private const val LIVE_UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000L
+        private const val RETENTION_SWEEP_INTERVAL_MS = 6 * 60 * 60 * 1000L
         private const val INSTALL_TIMEOUT_MS = 5 * 60 * 1000L
         private const val PENDING_INSTALL_TIMEOUT_MS = 30 * 60 * 1000L
         private const val INSTALLER_RETURN_RETRIES = 4

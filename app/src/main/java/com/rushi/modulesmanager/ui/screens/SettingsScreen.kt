@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.LocalCafe
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -74,6 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rushi.modulesmanager.AppViewModel
 import com.rushi.modulesmanager.BuildConfig
 import com.rushi.modulesmanager.data.AppTheme
+import com.rushi.modulesmanager.data.DownloadRetention
 import com.rushi.modulesmanager.data.IgnoredKeywords
 import com.rushi.modulesmanager.data.InstallerType
 import com.rushi.modulesmanager.data.ShizukuInstaller
@@ -97,6 +99,7 @@ fun SettingsScreen(
     val download by viewModel.downloads.collectAsStateWithLifecycle()
     val concurrentDownloads by viewModel.concurrentDownloads.collectAsStateWithLifecycle()
     val ignoredKeywords by viewModel.ignoredKeywords.collectAsStateWithLifecycle()
+    val downloadRetention by viewModel.downloadRetention.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var notificationsEnabled by remember {
         mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
@@ -108,6 +111,7 @@ fun SettingsScreen(
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showDownloadsDialog by remember { mutableStateOf(false) }
     var showKeywordsDialog by remember { mutableStateOf(false) }
+    var showRetentionDialog by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
 
@@ -208,6 +212,12 @@ fun SettingsScreen(
                 title = "Concurrent downloads",
                 subtitle = "$concurrentDownloads at a time",
                 onClick = { showDownloadsDialog = true },
+            )
+            SettingsRow(
+                icon = Icons.Outlined.Schedule,
+                title = "Download retention",
+                subtitle = "Saved APKs: ${DownloadRetention.label(downloadRetention).lowercase()}",
+                onClick = { showRetentionDialog = true },
             )
             SettingsRow(
                 icon = Icons.Outlined.VisibilityOff,
@@ -448,6 +458,51 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showDownloadsDialog = false }) { Text("Close") }
+            },
+        )
+    }
+
+    if (showRetentionDialog) {
+        AlertDialog(
+            onDismissRequest = { showRetentionDialog = false },
+            title = { Text("Download retention") },
+            text = {
+                Column {
+                    Text(
+                        text = "APKs saved to Download/ModulesManager are removed once they " +
+                            "reach this age. Files you put in that folder yourself are never " +
+                            "touched.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    DownloadRetention.WEEK_OPTIONS.forEach { weeks ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    viewModel.setDownloadRetention(weeks)
+                                    showRetentionDialog = false
+                                }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = downloadRetention == weeks,
+                                onClick = {
+                                    viewModel.setDownloadRetention(weeks)
+                                    showRetentionDialog = false
+                                },
+                            )
+                            Text(
+                                text = DownloadRetention.label(weeks),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showRetentionDialog = false }) { Text("Close") }
             },
         )
     }

@@ -39,6 +39,14 @@ class Settings(context: Context) {
     )
     val concurrentDownloads: StateFlow<Int> = _concurrentDownloads.asStateFlow()
 
+    /** Span in weeks after which saved APKs are removed, or [DownloadRetention.FOREVER]. */
+    private val _downloadRetention = MutableStateFlow(
+        DownloadRetention.normalize(
+            prefs.getInt(KEY_DOWNLOAD_RETENTION, DownloadRetention.DEFAULT_WEEKS),
+        ),
+    )
+    val downloadRetention: StateFlow<Int> = _downloadRetention.asStateFlow()
+
     /** Null means the device language. */
     private val _translateLanguage = MutableStateFlow(
         prefs.getString(KEY_TRANSLATE_LANGUAGE, null)?.takeIf { it.isNotBlank() },
@@ -68,6 +76,18 @@ class Settings(context: Context) {
     fun setAutoTranslate(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_AUTO_TRANSLATE, enabled).apply()
         _autoTranslate.value = enabled
+    }
+
+    fun setDownloadRetention(weeks: Int) {
+        val normalized = DownloadRetention.normalize(weeks)
+        prefs.edit().putInt(KEY_DOWNLOAD_RETENTION, normalized).apply()
+        _downloadRetention.value = normalized
+    }
+
+    fun lastRetentionSweep(): Long = prefs.getLong(KEY_RETENTION_SWEEP, 0L)
+
+    fun setLastRetentionSweep(time: Long) {
+        prefs.edit().putLong(KEY_RETENTION_SWEEP, time).apply()
     }
 
     fun setConcurrentDownloads(count: Int) {
@@ -126,6 +146,8 @@ class Settings(context: Context) {
         const val KEY_UPDATES_FIRST = "updates_first"
         const val KEY_AUTO_TRANSLATE = "auto_translate"
         const val KEY_CONCURRENT_DOWNLOADS = "concurrent_downloads"
+        const val KEY_DOWNLOAD_RETENTION = "download_retention_weeks"
+        const val KEY_RETENTION_SWEEP = "last_retention_sweep"
         const val KEY_TRANSLATE_LANGUAGE = "translate_language"
         const val KEY_LAST_LIVE_CHECK = "last_live_check"
         const val KEY_INSTALLED_APPS_ASKED = "installed_apps_asked"

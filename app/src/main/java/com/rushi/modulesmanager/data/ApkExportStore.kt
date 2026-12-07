@@ -68,6 +68,33 @@ class ApkExportStore(context: Context) {
         }
     }
 
+    /**
+     * Deletes the exported APKs older than [weeks] and reports how many were removed. Entries
+     * without a timestamp are left alone rather than guessed at, and a foreground-only store
+     * simply has nothing to clean.
+     */
+    suspend fun deleteExpired(weeks: Int, nowMillis: Long = System.currentTimeMillis()): Int {
+        if (!isSupported || DownloadRetention.normalize(weeks) == DownloadRetention.FOREVER) {
+            return 0
+        }
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                var removed = 0
+                ownEntries().forEach { entry ->
+                    if (!DownloadRetention.isExpired(entry.storedAt, weeks, nowMillis)) {
+                        return@forEach
+                    }
+                    val uri = ContentUris.withAppendedId(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        entry.id,
+                    )
+                    if (resolver.delete(uri, null, null) > 0) removed++
+                }
+                removed
+            }.getOrDefault(0)
+        }
+    }
+
     /** Deletes every APK this app exported; other files in the folder stay. */
     suspend fun deleteAll() {
         if (!isSupported) return
@@ -110,6 +137,7 @@ class ApkExportStore(context: Context) {
                 MediaStore.MediaColumns._ID,
                 MediaStore.MediaColumns.DISPLAY_NAME,
                 MediaStore.MediaColumns.SIZE,
+                MediaStore.MediaColumns.DATE_MODIFIED,
             ),
             "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
             arrayOf("$RELATIVE_DIR%"),
@@ -118,6 +146,7 @@ class ApkExportStore(context: Context) {
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
             val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
             val sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+            val dateColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
             buildList {
                 while (cursor.moveToNext()) {
                     val name = cursor.getString(nameColumn) ?: continue
@@ -126,6 +155,8 @@ class ApkExportStore(context: Context) {
                         ExportedApk(
                             id = cursor.getLong(idColumn),
                             size = cursor.getLong(sizeColumn),
+                            // MediaStore reports seconds; an absent date stays zero.
+                            storedAt = cursor.getLong(dateColumn) * 1_000L,
                         ),
                     )
                 }
@@ -133,7 +164,7 @@ class ApkExportStore(context: Context) {
         }.orEmpty()
     }.getOrDefault(emptyList())
 
-    private data class ExportedApk(val id: Long, val size: Long)
+    private data class ExportedApk(val id: Long, val size: Long, val storedAt: Long)
 
     private companion object {
         const val TAG = "ApkExportStore"
